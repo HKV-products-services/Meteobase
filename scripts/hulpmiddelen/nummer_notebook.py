@@ -15,8 +15,9 @@ Regels (opnieuw draaien na elke bewerking; oude nummers en ankers haalt het scri
     ### Inlezen                -> A.1
     ## Meer lezen                           (overige ##-koppen: geen nummer)
 
-De inhoudsopgave linkt naar de id die VS Code zelf aan een kop geeft (zie slug()); elke kop krijgt daarnaast een
-anker <a id="sec-..."></a> voor JupyterLab en HTML-export.
+De inhoudsopgave linkt naar de id die VS Code zelf aan een kop geeft (zie slug()). Elke kop krijgt daarnaast een
+anker <a id="..."></a> met diezelfde id, zodat de links ook werken in JupyterLab, nbviewer en HTML-export (die
+zelf andere ids maken). Op GitHub werken links binnen een notebook niet.
 """
 import json
 import re
@@ -26,7 +27,7 @@ from pathlib import Path
 INHOUD_ID = "inhoud"
 INHOUD_BEGIN = "**Inhoud**"
 OUD_NUMMER = re.compile(r"^(?:\d+\.(?:\d+(?:\.\d+)*\.?)?|[A-Z]\.(?:\d+(?:\.\d+)*\.?)?)\s+")  # "1.", "1.3", "1.3.", "B.2"
-OUD_ANKER = re.compile(r'^<a id="sec-[^"]*"></a>\n?', re.M)
+OUD_ANKER = re.compile(r'^<a id="[^"]*"></a>\n?', re.M)
 KOP = re.compile(r"^(#{1,3}) (.*)$")
 FASE = re.compile(r"^([A-G])\.\s+")
 LEESTEKENS = re.compile(r"[\]\[!/'\"#$%&()*+,.:;<=>?@\\^{|}~`]")
@@ -93,8 +94,7 @@ def nummer_koppen(cellen):
 
             # "1." en "A." met punt (hoofdstuk, fase); "1.2" en "A.1" zonder
             kop = f"{nummer}{'.' if '.' not in nummer else ''} {tekst}" if nummer else tekst
-            anker = "sec-" + (nummer.replace(".", "-") if nummer else slug(tekst))
-            regels[i] = f'<a id="{anker}"></a>\n{"#" * niveau} {kop}'
+            regels[i] = f'<a id="{slug(kop)}"></a>\n{"#" * niveau} {kop}'
             inhoud.append("  " * diepte + f"- [{label or kop}](#{slug(kop)})")
         cel["source"] = "\n".join(regels).splitlines(True)
     return inhoud
