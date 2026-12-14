@@ -1,4 +1,4 @@
-# based on the netcdf output, make a  hes (2008-2013) and lores (2000-2008) map of precipitation sums. 
+# based on the netcdf output, make a map of precipitation sums. 
 
 # Also select some rainfall rates, and keep track of how often they occur.
 require(ncdf4)

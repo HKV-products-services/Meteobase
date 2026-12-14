@@ -29,11 +29,10 @@ Roteer2 <- function(map,rows,cols){
 }
 
 
-# # # ###### test data lores
+# # # ###### test data
 # datamatrix <- read.table(file="R:/pr/2197_50/data/2009_data_01h_1.dat", header=FALSE,  colClasses="integer",sep=",")
 # val_in <- data.frame(precipitation=as.numeric(datamatrix[64,]))
 # rastersize <- c(804,748)
-# rastersize <- c(277,277)
 # clutmap <- read.table("D:/2197.50/spokes/cluttermap_hires_v2.dat",header=F,sep=",")
 # spokemap <- read.table("D:/2197.50/spokes/spokemap_hires_2.dat",header=F,sep=",")
 # spokestats <- read.table('D:/2197.50/spokes/spokestats_2009_hires_v2.dat',header=T,sep=",")
@@ -49,11 +48,6 @@ Roteer2 <- function(map,rows,cols){
 # interpolation.grid <- xy.sp
 # xy.coord <- as.data.frame(interpolation.grid)
 # cellnumbers <- get.cellnumber(coordinates(interpolation.grid)[,1],coordinates(interpolation.grid)[,2])
-# cells_lores <- read.table(file=file.path("r:/pr/2197_50/cells_lores_RD_all.dat"),header=TRUE ) # new land mask!! RD and including surface water
-# cells_lores <- subset(cells_lores,land==1)
-# xy <- data.frame(x=cells_lores$rdx/1e3,y=cells_lores$rdy/1e3)
-# xy.sp <- SpatialPoints(xy)
-# suppressWarnings(gridded(xy.sp) <- TRUE)
 # jj<- match(cellnumbers,cells_hires$cellnr)
 # cells <- cells_hires
 # # ######

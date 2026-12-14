@@ -1,19 +1,63 @@
 # Meteobase
 
-Precipitation raster generation pipeline for hydrological modelling. Combines ground-based weather station data (KNMI, DWD) with KNMI radar data to produce gridded precipitation fields at two spatial resolutions via kriging with external drift (KED).
+Processing chain for the Meteobase precipitation grids of the Netherlands. It combines KNMI
+weather radar with rain gauge data from KNMI and DWD (Germany) into hourly precipitation
+grids at 1 km resolution, using kriging with external drift (KED). The chain was used to
+recompute the grids for 2013–2018.
+
+The main entry point is the notebook
+[`scripts/Meteobase_generatie.ipynb`](scripts/Meteobase_generatie.ipynb), which runs the
+whole chain step by step, with checks after each phase. The notebook text is in Dutch.
+
+![Overview of the processing chain](scripts/figuren/Meteobase_keten.png)
 
 ---
 
-## Overview
+## Processing chain
 
-The pipeline runs in five stages:
+| Phase | What happens | Main scripts |
+|---|---|---|
+| A. Download | Fetch radar (KNMI Data Platform), Dutch hourly and daily stations (KNMI), German stations (DWD) | `scripts/download_data/`, notebook `data_inlezen_python.ipynb` |
+| B. Radar preparation | Read the 3-hour radar accumulations, project them to the RD grid (EPSG:28992), combine months into years, derive hourly values from the overlapping 3-hour sums (non-negative least squares), and transpose to one row per hour | `scripts/preprocessing_radar/` |
+| C. Clutter filter | Remove ground clutter and anomalous propagation with a Gabella filter plus a static mask per year (Python) | `scripts/run_gabella.py`, `scripts/gabella_filter.py` |
+| D. Split per month | Split the yearly radar files into monthly files for the kriging | `scripts/preprocessing_radar/split_radarfiles2months.R` |
+| E. Stations | Radar values at the daily stations, downscaling of daily totals to hourly values with the radar, and one station database per year | `scripts/preprocessing_radar/merge_radar_at_stations.R`, `scripts/preprocessing_stations/` |
+| F. Kriging | KED per hour, with the radar as drift and spoke correction factors applied to the radar; falls back to IDW or radar only when needed | `scripts/kriging_hires_snel.R`, `scripts/functions/` |
+| G. Results | Monthly NetCDF files with hourly grids, plus checks and maps | `scripts/checks/` |
 
-```text
-1. Download        — fetch station data from KNMI and DWD APIs
-2. Radar prep      — reproject HDF5 radar images to Dutch RD grid
-3. Spike correction— detect and correct radar beam artefacts ("spokes")
-4. Kriging         — merge station + radar into gridded NetCDF output
-5. Validation      — compare annual precipitation maps before/after correction
+### Clutter filter (phase C)
+
+`run_gabella.py` applies the texture part of the Gabella filter (Gabella & Notarpietro,
+2002) to each hourly radar image: a cell is flagged as clutter when too few of its
+neighbours have a similar intensity. On top of that, a static mask per year flags cells that
+are often marked as clutter or whose annual total is clearly above that of their
+surroundings. Flagged cells get the mean of their unflagged neighbours. The analysis scripts
+behind these choices are in `scripts/gabella/`.
+
+### Spoke correction (phase F)
+
+Beam blockage near the radars gives radial bands with too little precipitation ("spokes").
+Correction factors per cell and year are in `spaken/factoren/` (`spokestats_*`). They are
+always ≥ 1. `scripts/preprocessing_corrections/begrens_spaakfactoren.py` limits factors that
+would lift a cell clearly above its surroundings; `functions/corrections.R` applies them in
+the kriging. For 2017, when KNMI replaced the De Bilt radar by Herwijnen, the Herwijnen
+factors are used for the whole year.
+
+### Kriging (phase F)
+
+`kriging_hires_snel.R` interpolates the station data per hour with KED (`gstat`), using the
+radar as external drift and an exponential variogram. The decision logic is in
+`functions/kriging_core_algorithm.R`:
+
+| Radar | Stations | Result |
+|---|---|---|
+| Rain | Rain | KED (radar used if KED fails) |
+| No rain | Rain | IDW of the stations |
+| Rain or no rain | All dry | Radar values |
+| Missing | Available | IDW of the stations |
+| Available | Missing | Radar values |
+
+Each hour gets a status code that records which branch was used.
 
 ---
 
@@ -21,153 +65,84 @@ The pipeline runs in five stages:
 
 ```text
 Meteobase/
-├── locaties/                          # Grid definitions, station lists, shapefiles
-│   ├── cells_hires_RD_all.dat         # Land cell coordinates, high-res RD grid
-│   ├── cells_lores_RD_all.dat         # Land cell coordinates, low-res RD grid
-│   ├── dagstations_*.csv / uurstations_*.csv  # Station metadata (NL + DE)
-│   ├── radars.csv                     # Radar site metadata
-│   └── *.dat  (azimap, distmap, ...)  # Azimuth/distance/clutter/spoke maps
-│
-├── scripts/
-│   ├── preprocessing_stations/        # Stage 1 – download and load station data
-│   ├── preprocessing_radar/           # Stage 2 – radar reprojection and conversion
-│   ├── preprocessing_corrections/     # Stage 3 – spoke artefact correction
-│   ├── postprocessing/                # Header modifications on output files
-│   └── checks/                        # Stage 5 – validation and comparison maps
-│
-├── kriging_hires.R                    # Stage 4 – kriging, high resolution
-├── kriging_lores.R                    # Stage 4 – kriging, low resolution
-├── newlandmask_hires.R                # Regenerate land mask (hires)
-└── newlandmask_lores.R                # Regenerate land mask (lores)
+├── LICENSE                       GPL-3.0
+├── README-pixi.md                Setting up the pixi environments and VS Code
+├── pixi.toml, pixi.lock          R 4.1 environment (default) and Python environment (gabella)
+├── locaties/                     Grid definitions, land mask, station lists, radar sites,
+│                                 azimuth/distance maps and the clutter/spoke maps of the
+│                                 original Meteobase processing
+├── spaken/                       Azimuth/distance/spoke maps per radar (De Bilt, Den Helder,
+│   │                             Herwijnen) on the 1 km grid
+│   └── factoren/                 Spoke and clutter factors per year (spokestats_*, clutterstats_*)
+└── scripts/
+    ├── Meteobase_generatie.ipynb Main notebook: the whole chain, phases A–G
+    ├── verwerking_R.ipynb        Technical log per step (changes, tests, findings)
+    ├── download_data/            Phase A: downloads of radar, KNMI and DWD stations
+    ├── preprocessing_radar/      Phase B and D: reading, projecting and converting radar data
+    ├── run_gabella.py            Phase C: Gabella filter (command line)
+    ├── gabella_filter.py         Phase C: filter functions
+    ├── gabella/                  Analysis scripts behind the filter settings
+    ├── preprocessing_stations/   Phase E: station databases and downscaling (neerschalen.R)
+    ├── preprocessing_corrections/  Spoke factors: derivation, orientation and limiting
+    ├── kriging_hires_snel.R      Phase F: kriging (used for the 2013–2018 recomputation)
+    ├── kriging_hires.R           Original kriging script
+    ├── functions/                Kriging core, spoke correction, NetCDF output
+    ├── checks/                   Checks per phase and comparisons with the original grids
+    │   └── fase_d/               Validation of the recomputed grids 2013–2018
+    ├── postprocessing/           NetCDF header adjustments
+    ├── hulpmiddelen/             Helpers, e.g. draai_kriging.ps1 to run the kriging for a year
+    ├── setup/                    Jupyter kernel registration
+    └── figuren/                  Figures used in the notebook
 ```
 
----
+The folders `output/` (working files and results) and
+`download/` (raw data) are created locally and are not part of the repository.
 
-## Pipeline stages
-
-### Stage 1 — Download station data (`scripts/preprocessing_stations/`)
-
-| Script | Language | Description |
-|---|---|---|
-| `download_dagwaarden.py` | Python | Daily precipitation from KNMI API |
-| `download_uurwaarden.py` | Python | Hourly precipitation from KNMI API; converts WGS84 → RD |
-| `download_DWD.py` | Python | Unpacks and converts DWD hourly/daily precipitation ZIP files (ZIP → text); the ZIP files must be downloaded by hand from DWD Open Data (see Data sources) |
-| `DWD2RD.py` | Python | Converts DWD station coordinates WGS84 → RD (pyproj) |
-| `dagstations_toDB.py` | Python | Loads daily station files into SQLite database |
-| `uurstations_toDB.py` | Python | Loads hourly station files into SQLite database |
-
-German station IDs are offset (+100 000 hourly / +200 000 daily) to avoid collisions with Dutch IDs.
-
-**Outputs:** SQLite databases (`YYYY_dagwaarden.db`, `YYYY_uurwaarden.db`).
-
----
-
-### Stage 2 — Radar preprocessing (`scripts/preprocessing_radar/`)
-
-Raw KNMI radar data arrive as 3-hourly HDF5 files (`RAD_NL25_RAC_03H_*.h5`, 700 × 765 pixels in a stereographic projection).
-
-Key scripts:
-
-| Script | Description |
-|---|---|
-| `read_project_radardata_hires/lores.R` | Reprojects HDF5 images from radar projection to RD; writes cell matrix (rows = time, cols = grid cells) |
-| `convert3to1_2_hires/lores.R` | Interpolates 3-hourly → 1-hourly values |
-| `combine_monthly_files_hires/lores.R` | Concatenates monthly matrices into annual files |
-| `merge_radar_at_stations.R` | Extracts radar values at station locations for bias analysis |
-| `detect_spokes_hires/lores.R` | Flags spoke artefacts in the radar time series |
-
-**Outputs:** Annual matrix files (`YYYY_data_01h_M.dat`), datetime index files.
-
----
-
-### Stage 3 — Spoke correction (`scripts/preprocessing_corrections/`)
-
-Radar beams from De Bilt and Den Helder produce radial stripe artefacts. The correction scripts:
-
-1. Build a clutter mask (pixels exceeding 1.15× local mean or > 2000 mm/yr within a search radius).
-2. Define manual azimuth bands for each radar per year.
-3. Compute a correction factor = median(neighbours) / median(spoke pixels) for each band.
-4. Apply factors in-place to the annual precipitation matrix.
-
-**Outputs:** Correction factor tables (`spokestats_YYYY_*.dat`), before/after ASCII grids and PNG maps.
-
----
-
-### Stage 4 — Kriging (`kriging_hires.R` / `kriging_lores.R`)
-
-Performs kriging with external drift (KED), using radar as the drift variable and ground station observations as the primary variable.
-
-Decision logic (8-condition binary tree):
-
-| Radar | Stations | Method |
-|---|---|---|
-| Available | Available | KED |
-| Available | None | Radar only |
-| None | Available | IDW interpolation |
-| None | None | No-data flag |
-| Kriging fails | — | Fallback to IDW or radar-only |
-
-**Inputs:** SQLite station database, monthly radar matrix, `cells_hires_RD_all.dat`.  
-**Outputs:** Monthly NetCDF files with gridded precipitation (`daily_precip` variable, units 0.1 mm), PNG diagnostics.
-
----
-
-### Stage 5 — Validation (`scripts/checks/`)
-
-| Script | Description |
-|---|---|
-| `analyse_output.R` | Annual precipitation sum maps from NetCDF output; extracts daily maxima |
-| `compare_mbmaps.R` | Three-panel PNG: uncorrected | corrected | difference per year |
-| `compare_spokes.R` | Same comparison for an earlier correction version |
+Some scripts contain the placeholder `<PATH_TO_DATA>`: replace it with the folder that holds
+your downloaded data and intermediate results.
 
 ---
 
 ## Data formats
 
-| Format | Role | Dimensions |
-|---|---|---|
-| HDF5 (`.h5`) | Raw KNMI radar images | 700 × 765 (radar projection) |
-| CSV matrix (`.dat`) | Intermediate time × cell arrays | rows = timesteps, cols = grid cells |
-| SQLite (`.db`) | Station metadata + precipitation time series | — |
-| ASCII grid (`.asc`) | Intermediate and diagnostic maps | 804 × 748 / 277 × 277 |
-| NetCDF4 (`.nc`) | Final kriged precipitation grids | grid + time |
-| PNG | Diagnostic visualisations | — |
+| Format | Role |
+|---|---|
+| HDF5 (`.h5`) | Raw KNMI radar accumulations |
+| CSV matrix (`.dat`) | Radar per cell: one row per hour, one column per land cell, values in 0.01 mm |
+| SQLite (`.db`) | Station metadata and precipitation series per year |
+| ASCII grid (`.asc`) | Maps (spoke, distance, azimuth) on the 1 km RD grid |
+| NetCDF (`.nc`) | Final hourly precipitation grids per month (RD grid, 0.01 mm) |
+
+---
+
+## Getting started
+
+1. Install [pixi](https://pixi.sh) and set up the environments as described in
+   [README-pixi.md](README-pixi.md): an R 4.1 environment for the chain and a Python
+   environment `gabella` for the clutter filter and the analysis scripts.
+2. Download the data (phase A). The radar download needs a KNMI Data Platform API key,
+   read from the environment variable `KNMI_API_KEY` or a `.env` file.
+3. Open `scripts/Meteobase_generatie.ipynb` with the kernel **R (Meteobase)**, set the
+   years and folders in the settings cell, and run the phases in order.
 
 ---
 
 ## Dependencies
 
-**Python** (≥ 3.x):
+**R** (4.1, defined in `pixi.toml`): `sp`, `gstat`, `raster`, `rgdal`, `ncdf4`, `hdf5r`,
+`RSQLite`, `bigmemory`, `nnls`, `fields`, plus `IRkernel`, `languageserver`, `jsonlite` and
+`tidyverse` for VS Code and Jupyter.
 
-- `pyproj` — coordinate transformations (WGS84 ↔ RD)
-- `urllib`, `sqlite3`, `zipfile` — standard library
+**Python** (3.12, environment `gabella` in `pixi.toml`): `numpy`, `scipy`, `pandas`,
+`matplotlib`, `pyproj`. The download scripts also use `requests` and `tqdm`.
 
-**R** (4.1, defined in `pixi.toml`):
+**Not in the environment:** two packages that some older scripts load are not on
+conda-forge.
 
-- `sp`, `gstat` — spatial data and kriging
-- `raster` — grid operations
-- `ncdf4` — NetCDF read/write
-- `hdf5r` — HDF5 radar file reading
-- `RSQLite` — station database access
-- `bigmemory`, `nnls` — 3-hour to 1-hour radar conversion
-- `fields` — plotting (`image.plot()`)
-
-The environment also contains tooling for VS Code and Jupyter: `IRkernel`,
-`languageserver`, `jsonlite`, `tidyverse`.
-
-**Missing from the environment:** two packages that the scripts load are not
-on conda-forge, so pixi cannot install them.
-
-- `spectralGP` — loaded with `require()` in `kriging_hires.R`,
-  `functions/corrections.R`, `preprocessing_radar/detect_spokes_hires.R`, the
-  lores versions and `checks/compare_*.R`. `require()` only warns when a
-  package is missing, so the scripts keep running. The kriging calls
-  `image.plot()`, which needs `fields`; load `fields` explicitly with
-  `library(fields)`.
-- `h5r` — used by the lores radar reader and by `readRadarImageData()` in
-  `newlandmask_*.R`. The hires radar reader uses `hdf5r`.
-
-For the R environment and VS Code, see [README-pixi.md](README-pixi.md).
+- `spectralGP` – loaded with `require()` in `kriging_hires.R`, `functions/corrections.R`,
+  `preprocessing_radar/detect_spokes_hires.R` and `checks/compare_*.R`.
+  `require()` only warns when a package is missing, so the scripts keep running.
+- `h5r` – used by `newlandmask_hires.R`. The radar reader of the chain uses `hdf5r`.
 
 ---
 
@@ -175,9 +150,9 @@ For the R environment and VS Code, see [README-pixi.md](README-pixi.md).
 
 | Source | Data | Access |
 |---|---|---|
-| [KNMI](https://www.knmi.nl) | Dutch station data (daily + hourly) | HTTP API |
-| [DWD](https://www.dwd.de) | German station data (hourly + daily) | Open Data, ZIP files per station: [hourly](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/precipitation/historical/), [daily](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/more_precip/historical/) |
-| KNMI Radar | 3-hourly composite radar (RAD_NL25) | HDF5 files (local/network path) |
+| [KNMI](https://www.knmi.nl) | Radar: 3-hour accumulations (`radar_tar_corr_accum_03h`) | [KNMI Data Platform](https://dataplatform.knmi.nl/) API (key required) |
+| [KNMI](https://www.knmi.nl) | Dutch stations: automatic (hourly) and manual rain gauges (daily) | KNMI API |
+| [DWD](https://www.dwd.de) | German stations (hourly and daily) | Open Data, ZIP files per station: [hourly](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/precipitation/historical/), [daily](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/more_precip/historical/) |
 
 Station and radar data are open data with an attribution requirement: KNMI datasets
 are published under the licence stated per dataset on the

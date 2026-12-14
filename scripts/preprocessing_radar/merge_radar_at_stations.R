@@ -15,11 +15,6 @@ if (length(optie_jaren) > 0) {
 outf <- paste('data_01h_dagstations_hires.dat')
 ending <- '_data_01h_dagstations.dat'
 
-# lores
-# 2026-10-14: lores-blok uit; het overschreef het hires-blok hierboven (#127)
-# years <- seq(2000,2008)
-# outf <- paste('data_01h_dagstations_lores.dat')
-# ending <- '_data_01h_dagstations_lores.dat'
 
 for(year in years){  
   print(year)

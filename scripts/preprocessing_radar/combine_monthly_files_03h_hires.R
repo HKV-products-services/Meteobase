@@ -1,9 +1,8 @@
-# 2026-10-13: hires-versie van combine_monthly_files_lores.R (ontbrekende stap 2, #42).
+# 2026-10-13: toegevoegd (ontbrekende stap 2, #42).
 # Voegt de maandbestanden van read_project_radardata_hires(_snel).R samen tot een jaarbestand met
 # 3-uurssommen, de invoer van convert3to1_2_hires.R. Gebruik: Rscript combine_monthly_files_03h_hires.R <jaar> <pad/>
 # [--maanden=1,2,3] (2026-11-09: optioneel alleen die maanden)
-# Verschillen met het lores-script: bestandsnamen zonder '_lores'; 2019 alleen januari (jaargrens 2018,
-# zie 11_stappenplan I-2018) in plaats van de uitzondering voor 2008; de data als tekst samenvoegen met
+# 2019 alleen januari (jaargrens 2018); de data als tekst samenvoegen met
 # file.append (inhoud identiek, ~100x sneller dan read.table/write.table). Niet te verwarren met
 # combine_monthly_files_hires.R, dat 1-uursbestanden samenvoegt (#58, #59).
 # monthly files were processed on the cluster (suffixes _1 through _12). 
@@ -19,7 +18,7 @@ pad <- args[2]
 
 #setwd('R:/pr/2554_30/testR/')
 year <- yearnumber
-# 2026-10-13: 2019 alleen januari (was: 2008 maand 1-3, lores)
+# 2026-10-13: 2019 alleen januari (was: 2008 maand 1-3)
 if(year==2019){
 	months <- c(1)
 }else{

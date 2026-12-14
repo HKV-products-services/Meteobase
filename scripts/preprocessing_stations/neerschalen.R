@@ -3,9 +3,7 @@ library(RSQLite)
 # 2026-10-14: setwd uit; het script draait in de werkmap output/work/stations/stap13/ met kopieën van de db's
 # setwd('D:/2197.50/scripts')
 
-# 2026-10-14: hires aan, lores uit (#127) (was: hires=F, lores=T)
 hires=T
-lores=F
 
 # 2026-11-10: optie --jaren=2014,2015 (aaneensluitend, binnen 2013-2018): alleen die jaren neerschalen (notebook per
 # periode; de radar van stap 12 bevat dan alleen die jaren). Zonder optie 2013-2018, zoals voorheen. Aan de randen
@@ -56,19 +54,6 @@ if(hires){
   dagstations <- read.table(paste("dagstations_met_kolomnrs_hires.csv", sep=""),header=T,sep=",")
   allestations <- read.table(paste("alle_stations_met_kolomnrs_hires.csv", sep=""),header=T,sep=",")
 }
-if(lores){
-  #lores radar ends at 2008-03-17 13:00
-  years <- seq(2000,2008)
-  timestampsNL <- seq(from=ISOdate(years[1],1,1,9),to=ISOdate(years[length(years)],03,17,8),by=3600)
-  timestampsDE <- seq(from=ISOdate(years[1],1,1,7),to=ISOdate(years[length(years)],03,17,6),by=3600)
-  uurwaarden <- read.table(paste("data_01h_dagstations_lores.dat", sep=""), header=F,sep=",")
-  starthourNL <- 10
-  starthourDE <- 8
-  db_dag <- '2000-2008_dagwaarden.db'
-  db_uur <- '2000-2008_uurwaarden.db'
-  dagstations <- read.table(paste("dagstations_met_kolomnrs_lores.csv", sep=""),header=T,sep=",")
-  allestations <- read.table(paste("alle_stations_met_kolomnrs_lores.csv", sep=""),header=T,sep=",")
-}
 
 # split between Dutch and German daily stations
 stations <- as.vector(uurwaarden[1,])
@@ -91,7 +76,6 @@ diys <- years*0
 c<-1
 for(y in years){  
   if(length(which(leaps==y))>0) diys[c]<- 366 else diys[c] <- 365 
-  if(lores & y==2008) diys[c] <- 31+29+17
   if(hires & y==2008) diys[c] <- 14+30+31+30+31+31+30+31+30+31
   c<-c+1
 }
@@ -141,8 +125,6 @@ for (i in seq(from=1,to=n)) {
 #   if(as.numeric(id)>2e5){   
 #     if(hires) query <- paste("SELECT value FROM neerslag WHERE station_id = ",id,
 #          " AND datetime BETWEEN \"2008-03-18 07:00\" AND \"2013-12-31 06:00\"",sep="")
-#     if(lores) query <- paste("SELECT value FROM neerslag WHERE station_id = ",id,
-#          " AND datetime BETWEEN \"2000-01-01 07:00\" AND \"2008-03-17 06:00\"",sep="")      
 #   }else{      
     # 2026-10-14: periode 2013-2018 (was: BETWEEN \"2008-03-18 09:00\" AND \"2013-12-31 08:00\")
     # 2026-11-10: grenzen uit 'years' (--jaren); zonder optie dezelfde grenzen als hieronder
@@ -153,8 +135,6 @@ for (i in seq(from=1,to=n)) {
     #      " AND datetime BETWEEN \"",years[1],"-01-01 09:00\" AND \"",years[length(years)],"-12-31 08:00\"",sep="")
     if(hires) query <- paste("SELECT value FROM neerslag WHERE station_id = ",id,
          " AND datetime BETWEEN \"",van_dag," 09:00\" AND \"",tot_dag," 08:00\"",sep="")
-    if(lores) query <- paste("SELECT value FROM neerslag WHERE station_id = ",id,
-         " AND datetime BETWEEN \"2000-01-01 09:00\" AND \"2008-03-17 08:00\"",sep="")      
 #  }      
   
   dagwaarden <- dbGetQuery(conn.in,query)$value

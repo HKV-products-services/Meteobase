@@ -2,14 +2,11 @@
 
 setwd('D:/2197.50/')
 
-hires=F
-lores=T
+hires=T
 
-if(lores) res <- 2500
 if(hires) res <- 1000
 # lees cellnummers met coordinaten in
 if(hires) cells <- read.table('locations/cells_hires_RD_all.dat',header=T)
-if(lores) cells <- read.table('locations/cells_lores_RD_all.dat',header=T)
 cells <- subset(cells,land == 1)
 
 # lees coordinaten van dagstations (combineer NL en DE)
@@ -48,6 +45,5 @@ allestations <- cbind(allestations,cellnrs)
 allestations <- cbind(allestations,kolomnummer)
 
 if(hires) write.table(allestations, file='locations/alle_stations_met_kolomnrs_hires.csv', sep=",",append=F,row.names=F,col.names=T)
-if(lores) write.table(allestations, file='locations/alle_stations_met_kolomnrs_lores.csv', sep=",",append=F,row.names=F,col.names=T)
 
 

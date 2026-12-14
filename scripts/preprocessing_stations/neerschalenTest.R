@@ -39,7 +39,6 @@ diys <- years*0
 c<-1
 for(y in years){  
   if(length(which(leaps==y))>0) diys[c]<- 366 else diys[c] <- 365 
-  #if(lores & y==2008) diys[c] <- 31+29+17
   #if(hires & y==2008) diys[c] <- 14+30+31+30+31+31+30+31+30+31
   c<-c+1
 }
@@ -87,8 +86,6 @@ for (i in seq(from=1,to=n)) {
 #   if(as.numeric(id)>2e5){   
 #     if(hires) query <- paste("SELECT value FROM neerslag WHERE station_id = ",id,
 #          " AND datetime BETWEEN \"2008-03-18 07:00\" AND \"2013-12-31 06:00\"",sep="")
-#     if(lores) query <- paste("SELECT value FROM neerslag WHERE station_id = ",id,
-#          " AND datetime BETWEEN \"2000-01-01 07:00\" AND \"2008-03-17 06:00\"",sep="")      
 #   }else{      
     query <- paste("SELECT value FROM neerslag WHERE station_id = ",id,
          " AND datetime BETWEEN \"",year,"-01-01 09:00\" AND \"",year,"-12-31 08:00\"",sep="")
