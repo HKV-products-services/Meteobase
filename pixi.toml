@@ -1,0 +1,48 @@
+[workspace]
+name = "meteobase"
+description = "R-omgeving voor de Meteobase-neerslagpijplijn"
+channels = ["conda-forge"]
+platforms = ["win-64"]
+
+[dependencies]
+# R vastgezet op 4.1: r-raster en r-terra hebben op conda-forge voor win-64
+# geen versie die met R 4.5 samengaat.
+r-base = "4.1.*"
+
+# Pakketten die de R-scripts laden
+r-bigmemory = "*"
+r-fields = "*"
+r-gstat = "*"
+r-hdf5r = "*"
+r-ncdf4 = "*"
+r-nnls = "*"
+r-raster = "*"
+r-rgdal = ">=1.6_6,<2"  # nodig voor raster::projectRaster (read_project_radardata_hires.R)
+r-rsqlite = "*"
+r-sp = "*"
+
+# Jupyter-kernel; jupyter_client is nodig voor IRkernel::installspec()
+r-irkernel = "*"
+jupyter_client = "*"
+r-languageserver = ">=0.3.16,<0.4"
+r-jsonlite = ">=1.8.8,<2"
+r-tidyverse = ">=2.0.0,<3"
+
+# 2026-11-09: aparte Python-omgeving voor het Gabella-filter (scripts/run_gabella.py, scripts/gabella/).
+# Los van de R-omgeving (no-default-feature), zodat die niet opnieuw wordt opgelost. Versies als in de
+# definitieve run van 2026-10-30 (conda-omgeving agv: Python 3.12, numpy 2.4, scipy 1.18, pandas 2.3).
+# Gebruik: pixi run -e gabella python scripts/run_gabella.py ...
+[feature.gabella.dependencies]
+python = "3.12.*"
+numpy = "2.4.*"
+scipy = "1.18.*"
+pandas = "2.3.*"
+matplotlib = "*"  # alleen de analysescripts in scripts/gabella/
+pyproj = "*"      # alleen amsterdam_lines_routes_2014.py
+
+[environments]
+gabella = { features = ["gabella"], no-default-feature = true }
+
+[tasks]
+check-packages = { cmd = "Rscript -e \"for (li in c('bigmemory', 'fields', 'gstat', 'hdf5r', 'ncdf4', 'nnls', 'raster', 'rgdal', 'RSQLite', 'sp')) suppressPackageStartupMessages(library(li, character.only = TRUE)); cat(R.version.string, '- alle pakketten geladen\\n')\"", description = "Controleer R-versie en of alle pakketten laden" }
+install-kernel = { cmd = "Rscript scripts/setup/install_kernel.R", description = "Registreer deze omgeving als Jupyter-kernel 'R (Meteobase)', gestart via pixi run" }

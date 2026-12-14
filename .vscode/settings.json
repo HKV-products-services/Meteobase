@@ -1,0 +1,5 @@
+{
+  "r.consolePath": "${workspaceFolder}\\.pixi\\envs\\default\\Scripts\\R.exe",
+  "r.executablePath": "${workspaceFolder}\\.pixi\\envs\\default\\Scripts\\R.exe",
+  "r.lsp.enabled": true
+}

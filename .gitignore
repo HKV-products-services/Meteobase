@@ -1,0 +1,12 @@
+*.png
+!scripts/figuren/*.png
+output/
+download/
+scripts/.Rhistory
+locaties/locaties.qgs~
+*.qgs~
+.claude/\!old_settings.local.json
+.claude/settings.local.json
+__pycache__/
+.Rhistory
+scripts/hulpmiddelen/kopieer_factoren_naar_y.ps1
