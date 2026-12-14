@@ -8,6 +8,9 @@ recompute the grids for 2013–2018.
 The main entry point is the notebook
 [`scripts/Meteobase_generatie.ipynb`](scripts/Meteobase_generatie.ipynb), which runs the
 whole chain step by step, with checks after each phase. The notebook text is in Dutch.
+GitHub's notebook viewer does not support the links in its table of contents; to read it
+online with working links, open it in
+[nbviewer](https://nbviewer.org/github/HKV-products-services/Meteobase/blob/main/scripts/Meteobase_generatie.ipynb).
 
 ![Overview of the processing chain](scripts/figuren/Meteobase_keten.png)
 
