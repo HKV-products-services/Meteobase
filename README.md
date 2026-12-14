@@ -14,12 +14,6 @@ The pipeline runs in five stages:
 3. Spike correction— detect and correct radar beam artefacts ("spokes")
 4. Kriging         — merge station + radar into gridded NetCDF output
 5. Validation      — compare annual precipitation maps before/after correction
-```
-
-Two resolution variants run in parallel throughout:
-
-- **hires** — 804 × 748 pixels at ~1 km resolution
-- **lores** — 277 × 277 pixels at ~2.5–5 km resolution
 
 ---
 
